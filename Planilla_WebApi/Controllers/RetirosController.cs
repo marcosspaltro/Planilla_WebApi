@@ -36,13 +36,13 @@ namespace Planilla_WebApi.Controllers
         }
 
         // GET Resumen por empleado de la semana (sueldo, retiro, saldos, franco, aguinaldo).
-        // Muestra sueldos: solo usuarios de oficina (no sucursal nivel 1 ni franquicia nivel 100).
+        // Muestra sueldos: solo los niveles de Reglas:Empleados:NivelesVenResumenRetiros (appsettings.json).
         // GET api/Retiros/Resumen?sucursal=1&semana=2026-11-30
         [HttpGet("Resumen", Name = "Resumen_Retiros"), Authorize]
         public ActionResult<IList<Resumen_Retiro>> GetResumen(int sucursal, DateTime semana)
         {
             int? nivel = RestriccionFecha.NivelUsuario(HttpContext);
-            if (nivel == null || nivel == RestriccionFecha.NivelSucursal || nivel == NivelFranquicia)
+            if (nivel == null || !Configuracion.Reglas.Empleados.NivelesVenResumenRetiros.Contains(nivel.Value))
             {
                 return Forbid();
             }
@@ -61,8 +61,6 @@ namespace Planilla_WebApi.Controllers
                 return BadRequest("No se pudo armar el resumen");
             }
         }
-
-        private const int NivelFranquicia = 100;
 
         // GET Listado de empleados con opcinal de nombre a buscar
         // Sin sucursal (?nombre=...) busca en todas: las sucursales la usan para cargar retiros
