@@ -58,7 +58,7 @@
             Idempotencia ??= new();
             Servidor ??= new();
 
-            Empleados.NivelesVenResumenRetiros ??= new[] { 10, 100 };
+            Empleados.NivelesEligenSucursalResumen ??= new[] { 10, 100 };
             Franquicia.SueldosTiposRetiroExcluidos ??= new[] { 2, 5, 6, 10, 12 };
             Franquicia.InsumosTiposProducto ??= new[] { 8, 9, 10 };
             Productos.PreciosTiposExcluidos ??= new[] { 5, 7, 8, 9, 10, 13 };
@@ -93,10 +93,10 @@
         public int SucursalMaxima { get; set; } = 1000;
 
         /// <summary>
-        /// Niveles de usuario que pueden ver el resumen por empleado de Retiros (tiene sueldos).
-        /// Los demás reciben 403 y la web oculta el resumen.
+        /// Niveles de usuario que pueden elegir la sucursal en el resumen por empleado de Retiros.
+        /// Los demás ven solo el resumen de su propia sucursal.
         /// </summary>
-        public int[]? NivelesVenResumenRetiros { get; set; }
+        public int[]? NivelesEligenSucursalResumen { get; set; }
     }
 
     public class ReglasProductos
