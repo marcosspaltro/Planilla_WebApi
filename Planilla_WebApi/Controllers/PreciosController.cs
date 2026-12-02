@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Http;
+using Planilla_WebApi.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Planilla_WebApi.Controllers
@@ -18,7 +19,7 @@ namespace Planilla_WebApi.Controllers
         {
             Conexiones.dbPrecios datos = new Conexiones.dbPrecios();
 
-            if (sucursal > 1000) { sucursal -= 1000; }
+            if (sucursal > Configuracion.Reglas.Sucursales.DesplazamientoFranquicia) { sucursal -= Configuracion.Reglas.Sucursales.DesplazamientoFranquicia; }
             return datos.Precios(sucursal);
         }
     }

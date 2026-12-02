@@ -2,11 +2,13 @@
 using System.Data;
 using System.Data.SqlClient;
 
+using Planilla_WebApi.Services;
+
 namespace Planilla_WebApi.Conexiones
 {
     public class dbPrecios
     {
-        SqlConnection sql = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
+        SqlConnection sql = new SqlConnection(Configuracion.Conexion);
 
         public int Id;
 
@@ -14,9 +16,15 @@ namespace Planilla_WebApi.Conexiones
         public IList<Precios>? Precios(int f_suc)
         {
             sql.Open();
-            SqlCommand cmd = new SqlCommand($"SELECT P.Id, P.Nombre, P.Id_Tipo, (SELECT dbo.f_Precio(GETDATE(), {f_suc}, P.Id)) Precio " +
-                $", (SELECT dbo.f_Precio_fr(GETDATE(), {f_suc}, P.Id)) Precio_Fr " +
-                $" FROM Productos P WHERE P.Ver=1 AND P.Id >17 AND P.Id_Tipo NOT IN(5, 7, 8, 9, 10, 13) ORDER BY P.Id_Tipo, P.Id", sql);
+            // Id mínimo y tipos excluidos configurables en appsettings.json: Reglas:Productos
+            var reglas = Configuracion.Reglas.Productos;
+            SqlCommand cmd = new SqlCommand("", sql);
+            cmd.Parameters.AddWithValue("@suc", f_suc);
+            cmd.Parameters.AddWithValue("@idMayorA", reglas.PreciosIdMayorA);
+            string tiposExcluidos = SqlLista.NotIn(cmd.Parameters, "P.Id_Tipo", "tipo", reglas.PreciosTiposExcluidos!);
+            cmd.CommandText = "SELECT P.Id, P.Nombre, P.Id_Tipo, (SELECT dbo.f_Precio(GETDATE(), @suc, P.Id)) Precio " +
+                ", (SELECT dbo.f_Precio_fr(GETDATE(), @suc, P.Id)) Precio_Fr " +
+                $" FROM Productos P WHERE P.Ver=1 AND P.Id > @idMayorA AND {tiposExcluidos} ORDER BY P.Id_Tipo, P.Id";
 
             cmd.CommandType = CommandType.Text;
 

@@ -1,10 +1,12 @@
 ﻿using Planilla_WebApi.Modelos;
 using System.Data.SqlClient;
+using Planilla_WebApi.Services;
+
 namespace Planilla_WebApi.Conexiones
 {
     public class dbCantClientes
     {
-        SqlConnection sql = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
+        SqlConnection sql = new SqlConnection(Configuracion.Conexion);
 
         internal void Agregar(Cant_Clientes c)
         {

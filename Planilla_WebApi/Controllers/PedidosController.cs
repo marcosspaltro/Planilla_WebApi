@@ -22,7 +22,7 @@ namespace Planilla_WebApi.Controllers
         {
             Conexiones.dbPedidos datos = new Conexiones.dbPedidos();
 
-            if (sucursal > 1000) { sucursal -= 1000; }
+            if (sucursal > Configuracion.Reglas.Sucursales.DesplazamientoFranquicia) { sucursal -= Configuracion.Reglas.Sucursales.DesplazamientoFranquicia; }
             return datos.Pedidoss(sucursal);
         }
 
@@ -31,7 +31,7 @@ namespace Planilla_WebApi.Controllers
         {
             Conexiones.dbPedidos datos = new Conexiones.dbPedidos();
 
-            if (sucursal > 1000) { sucursal -= 1000; }
+            if (sucursal > Configuracion.Reglas.Sucursales.DesplazamientoFranquicia) { sucursal -= Configuracion.Reglas.Sucursales.DesplazamientoFranquicia; }
             return datos.Detalle_Pedidos(sucursal, Prod);
         }
 

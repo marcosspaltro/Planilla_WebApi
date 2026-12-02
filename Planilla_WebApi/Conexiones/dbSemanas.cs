@@ -1,17 +1,20 @@
 ﻿using Planilla_WebApi.Modelos;
 using System.Data.SqlClient;
 
+using Planilla_WebApi.Services;
+
 namespace Planilla_WebApi.Conexiones
 {
     public class dbSemanas
     {
 
-        SqlConnection sql = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
+        SqlConnection sql = new SqlConnection(Configuracion.Conexion);
 
         public IList<Semanas>? Semanas(int cantidad = 10)
         {
             sql.Open();
-            SqlCommand cmd = new SqlCommand($"SELECT TOP {cantidad} * FROM Semanas ORDER BY Semana DESC", sql);
+            SqlCommand cmd = new SqlCommand("SELECT TOP (@cantidad) * FROM Semanas ORDER BY Semana DESC", sql);
+            cmd.Parameters.AddWithValue("@cantidad", cantidad);
             cmd.CommandType = System.Data.CommandType.Text;
             List<Semanas> _Semanas = new();
             try
