@@ -36,13 +36,18 @@ namespace Planilla_WebApi.Controllers
         }
 
         // GET Resumen por empleado de la semana (sueldo, retiro, saldos, franco, aguinaldo).
-        // Muestra sueldos: solo los niveles de Reglas:Empleados:NivelesVenResumenRetiros (appsettings.json).
+        // Lo ven todos. Solo los niveles de Reglas:Empleados:NivelesEligenSucursalResumen
+        // (appsettings.json) pueden pedir otra sucursal; los demás, solo la propia.
         // GET api/Retiros/Resumen?sucursal=1&semana=2026-11-30
         [HttpGet("Resumen", Name = "Resumen_Retiros"), Authorize]
         public ActionResult<IList<Resumen_Retiro>> GetResumen(int sucursal, DateTime semana)
         {
-            int? nivel = RestriccionFecha.NivelUsuario(HttpContext);
-            if (nivel == null || !Configuracion.Reglas.Empleados.NivelesVenResumenRetiros.Contains(nivel.Value))
+            var datos = RestriccionFecha.DatosUsuario(HttpContext);
+            if (datos == null)
+            {
+                return Forbid();
+            }
+            if (!EligeSucursal(datos.Value.Nivel) && !RestriccionSucursal.MismaSucursal(sucursal, datos.Value.Sucursal))
             {
                 return Forbid();
             }
@@ -60,6 +65,24 @@ namespace Planilla_WebApi.Controllers
                 Console.WriteLine(ex.Message);
                 return BadRequest("No se pudo armar el resumen");
             }
+        }
+
+        // GET Si el usuario puede elegir la sucursal del resumen, y cuál es la suya.
+        // GET api/Retiros/Resumen_Permisos
+        [HttpGet("Resumen_Permisos", Name = "Resumen_Permisos"), Authorize]
+        public ActionResult GetResumenPermisos()
+        {
+            var datos = RestriccionFecha.DatosUsuario(HttpContext);
+            if (datos == null)
+            {
+                return Forbid();
+            }
+            return Ok(new { eligeSucursal = EligeSucursal(datos.Value.Nivel), sucursal = datos.Value.Sucursal });
+        }
+
+        private static bool EligeSucursal(int nivel)
+        {
+            return Configuracion.Reglas.Empleados.NivelesEligenSucursalResumen!.Contains(nivel);
         }
 
         // GET Listado de empleados con opcinal de nombre a buscar
