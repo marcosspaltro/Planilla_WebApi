@@ -58,6 +58,7 @@
             Idempotencia ??= new();
             Servidor ??= new();
 
+            Empleados.ResumenTiposNoRetiro ??= new[] { 4, 5, 40 };
             Empleados.NivelesEligenSucursalResumen ??= new[] { 10, 100 };
             Franquicia.SueldosTiposRetiroExcluidos ??= new[] { 2, 5, 6, 10, 12 };
             Franquicia.InsumosTiposProducto ??= new[] { 8, 9, 10 };
@@ -97,6 +98,12 @@
         /// Los demás ven solo el resumen de su propia sucursal.
         /// </summary>
         public int[]? NivelesEligenSucursalResumen { get; set; }
+
+        /// <summary>
+        /// Tipos de retiro que NO se suman como "Retiro" en el resumen por empleado
+        /// (aguinaldo 4 y 40, vacaciones 5). Todo lo demás cuenta como retiro.
+        /// </summary>
+        public int[]? ResumenTiposNoRetiro { get; set; }
     }
 
     public class ReglasProductos
