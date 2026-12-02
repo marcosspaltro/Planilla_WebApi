@@ -2,21 +2,27 @@
 using System.Data;
 using System.Data.SqlClient;
 
+using Planilla_WebApi.Services;
+
 namespace Planilla_WebApi.Conexiones
 {
     public class dbSebero
     {
-        SqlConnection sql = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
+        SqlConnection sql = new SqlConnection(Configuracion.Conexion);
 
         public int Id;
         public IList<Sebero> Sebo(int suc, DateTime fecha)
         {
             //string cadena = $"SELECT S.Id_Productos, S.Descripcion, S.Kilos FROM vw_CargaSebo S WHERE S.Id_Sucursales={suc} AND S.Fecha='{fecha:MM/dd/yy}'";
-            string cadena = $"SELECT S.Id Id_Productos, S.Nombre Descripcion, ISNULL((" +
-                $"SELECT SUM(SB.Kilos) FROM CargaSebo SB WHERE SB.Fecha='{fecha:MM/dd/yy}' AND SB.Id_Sucursales={suc} AND SB.Id_Productos=S.Id" +
-                $"), 0) Kilos FROM Productos S WHERE S.Id IN (401, 402)";
+            // Productos de sebo configurables en appsettings.json: Reglas:Sebo:Productos
+            SqlCommand cmd = new SqlCommand("", sql);
+            cmd.Parameters.AddWithValue("@fecha", fecha.Date);
+            cmd.Parameters.AddWithValue("@suc", suc);
+            string productos = SqlLista.In(cmd.Parameters, "S.Id", "prod", Configuracion.Reglas.Sebo.Productos!);
+            cmd.CommandText = "SELECT S.Id Id_Productos, S.Nombre Descripcion, ISNULL((" +
+                "SELECT SUM(SB.Kilos) FROM CargaSebo SB WHERE SB.Fecha=@fecha AND SB.Id_Sucursales=@suc AND SB.Id_Productos=S.Id" +
+                $"), 0) Kilos FROM Productos S WHERE {productos}";
             sql.Open();
-            SqlCommand cmd = new SqlCommand(cadena, sql);
 
             cmd.CommandType = System.Data.CommandType.Text;
             
@@ -49,9 +55,12 @@ namespace Planilla_WebApi.Conexiones
         {
             sql.Open();
             // primero borrar 
-            string cadena = $"DELETE FROM CargaSebo WHERE Fecha='{sebero.Fecha:MM/dd/yy}' AND Id_Sucursales={sebero.Id_Sucursales} AND Id_Productos={sebero.Id_Productos}";
+            string cadena = "DELETE FROM CargaSebo WHERE Fecha=@fecha AND Id_Sucursales=@suc AND Id_Productos=@prod";
             SqlCommand cmd = new SqlCommand(cadena, sql);
             cmd.CommandType = CommandType.Text;
+            cmd.Parameters.AddWithValue("@fecha", sebero.Fecha.Date);
+            cmd.Parameters.AddWithValue("@suc", sebero.Id_Sucursales);
+            cmd.Parameters.AddWithValue("@prod", sebero.Id_Productos);
             try
             {
                 cmd.ExecuteNonQuery();
@@ -63,10 +72,15 @@ namespace Planilla_WebApi.Conexiones
 
             if (sebero.Kilos > 0)
             {
-                cadena = $"INSERT INTO CargaSebo (Fecha, Id_Seberos, Id_Sucursales, Id_Productos, Kilos, Costo) " +
-                        $"VALUES ('{sebero.Fecha:MM/dd/yy}', 103, {sebero.Id_Sucursales}, {sebero.Id_Productos}" +
-                        $",  {Math.Round(sebero.Kilos, 3).ToString().Replace(",", ".")}, 0)";
+                // Sebero configurable en appsettings.json: Reglas:Sebo:IdSebero
+                cadena = "INSERT INTO CargaSebo (Fecha, Id_Seberos, Id_Sucursales, Id_Productos, Kilos, Costo) " +
+                        "VALUES (@fecha, @sebero, @suc, @prod, @kilos, 0)";
                 cmd = new SqlCommand(cadena, sql);
+                cmd.Parameters.AddWithValue("@fecha", sebero.Fecha.Date);
+                cmd.Parameters.AddWithValue("@sebero", Configuracion.Reglas.Sebo.IdSebero);
+                cmd.Parameters.AddWithValue("@suc", sebero.Id_Sucursales);
+                cmd.Parameters.AddWithValue("@prod", sebero.Id_Productos);
+                cmd.Parameters.AddWithValue("@kilos", Math.Round(sebero.Kilos, 3));
                 try
                 {
                     cmd.ExecuteNonQuery();

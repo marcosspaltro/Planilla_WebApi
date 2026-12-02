@@ -3,11 +3,13 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Drawing.Imaging;
 
+using Planilla_WebApi.Services;
+
 namespace Planilla_WebApi.Conexiones
 {
     public class dbPedidos
     {
-        SqlConnection sql = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
+        SqlConnection sql = new SqlConnection(Configuracion.Conexion);
 
         public int Id;
 
@@ -24,13 +26,20 @@ namespace Planilla_WebApi.Conexiones
             f = f.AddDays(-rd + 1);
 
             sql.Open();
-            string cmdText = $"SELECT *" +
-                $", IIF(Prod=1, ISNULL((SELECT SUM(Kilos) FROM Stock WHERE Id_Sucursales = {f_suc} AND Fecha = '{f.AddDays(-1):MM/dd/yyy}' AND Id_Productos <100), 0), " +
-                $" ISNULL((SELECT SUM(Kilos) FROM Stock WHERE Id_Sucursales = {f_suc} AND Fecha = '{f.AddDays(-1).ToString("MM/dd/yyyy")}' AND Id_Productos = Prod),0)) AS Stock," +
-                $" ISNULL((SELECT SUM(Kilos) FROM Pedidos WHERE fecha='{DateTime.Today:MM/dd/yyyy}' AND Suc = {f_suc} AND id_Producto = Prod), 0) As Pedido" +
-                $" FROM (SELECT Prod, Tipo, Nombre, CONVERT(varchar(10), FECHA, 103) AS Semana, ISNULL( Kilos, 0) AS tKilos  FROM vw_VentaProductos WHERE VerEnPedidos=1 AND Suc={f_suc}) AS Venta  " +
+            // El producto que muestra el stock sumado y el límite de la suma se configuran en
+            // appsettings.json: Reglas:Pedidos. Las columnas del PIVOT son fechas calculadas acá, no datos del usuario.
+            string cmdText = "SELECT *" +
+                ", IIF(Prod=@prodSumado, ISNULL((SELECT SUM(Kilos) FROM Stock WHERE Id_Sucursales = @suc AND Fecha = @fechaStock AND Id_Productos < @sumaHasta), 0), " +
+                " ISNULL((SELECT SUM(Kilos) FROM Stock WHERE Id_Sucursales = @suc AND Fecha = @fechaStock AND Id_Productos = Prod),0)) AS Stock," +
+                " ISNULL((SELECT SUM(Kilos) FROM Pedidos WHERE fecha=@hoy AND Suc = @suc AND id_Producto = Prod), 0) As Pedido" +
+                " FROM (SELECT Prod, Tipo, Nombre, CONVERT(varchar(10), FECHA, 103) AS Semana, ISNULL( Kilos, 0) AS tKilos  FROM vw_VentaProductos WHERE VerEnPedidos=1 AND Suc=@suc) AS Venta  " +
                 $"PIVOT (SUM (tKilos) FOR Semana IN([{f.AddDays(-35).ToString("dd/MM/yyyy")}] ,  [{f.AddDays(-28).ToString("dd/MM/yyyy")}] ,  [{f.AddDays(-21).ToString("dd/MM/yyyy")}] ,  [{f.AddDays(-14).ToString("dd/MM/yyyy")}])) AS VENTAS   ORDER BY Prod";
             SqlCommand cmd = new SqlCommand(cmdText, sql);
+            cmd.Parameters.AddWithValue("@suc", f_suc);
+            cmd.Parameters.AddWithValue("@fechaStock", f.AddDays(-1));
+            cmd.Parameters.AddWithValue("@hoy", DateTime.Today);
+            cmd.Parameters.AddWithValue("@prodSumado", Configuracion.Reglas.Pedidos.ProductoStockSumado);
+            cmd.Parameters.AddWithValue("@sumaHasta", Configuracion.Reglas.Pedidos.StockSumaHastaProducto);
 
             cmd.CommandType = CommandType.Text;
             List<Pedidos> _Pedidoss = new();
@@ -77,7 +86,11 @@ namespace Planilla_WebApi.Conexiones
             f = f.AddDays(-rd + 1);
 
             sql.Open();
-            SqlCommand cmd = new SqlCommand($"SELECT Id, Fecha, Kilos FROM Pedidos WHERE Fecha BETWEEN '{f.ToString("MM/dd/yyyy")}' AND '{f.AddDays(6).ToString("MM/dd/yyyy")}' AND Suc = {f_suc} AND Id_Producto = {Prod} ORDER BY Fecha, Id", sql);
+            SqlCommand cmd = new SqlCommand("SELECT Id, Fecha, Kilos FROM Pedidos WHERE Fecha BETWEEN @desde AND @hasta AND Suc = @suc AND Id_Producto = @prod ORDER BY Fecha, Id", sql);
+            cmd.Parameters.AddWithValue("@desde", f);
+            cmd.Parameters.AddWithValue("@hasta", f.AddDays(6));
+            cmd.Parameters.AddWithValue("@suc", f_suc);
+            cmd.Parameters.AddWithValue("@prod", Prod);
 
             cmd.CommandType = CommandType.Text;
 
@@ -115,9 +128,12 @@ namespace Planilla_WebApi.Conexiones
             {
                 int viejoID = Max_ID("Pedidos");
 
-                string cmdText = $"INSERT INTO Pedidos (Fecha, Suc, Id_Producto, Kilos) VALUES ((SELECT CAST(GETDATE() AS DATE)), {suc}, {Id_prod}, {Kilos})";
+                string cmdText = "INSERT INTO Pedidos (Fecha, Suc, Id_Producto, Kilos) VALUES ((SELECT CAST(GETDATE() AS DATE)), @suc, @prod, @kilos)";
 
                 SqlCommand command = new SqlCommand(cmdText, sql);
+                command.Parameters.AddWithValue("@suc", suc);
+                command.Parameters.AddWithValue("@prod", Id_prod);
+                command.Parameters.AddWithValue("@kilos", Kilos);
                 command.CommandType = CommandType.Text;
                 command.Connection = sql;
 
@@ -151,8 +167,10 @@ namespace Planilla_WebApi.Conexiones
             try
             {
 
-                SqlCommand command = new SqlCommand($"DELETE FROM Pedidos WHERE Suc = {suc} AND Fecha = (SELECT CAST(GETDATE() AS DATE)) AND Id_Producto = {Id_prod} AND id <> " +
-                    $" (SELECT TOP 1 id FROM Pedidos WHERE Suc = {suc} AND Fecha = (SELECT CAST(GETDATE() AS DATE)) AND Id_Producto = {Id_prod} ORDER BY Id DESC) ", sql);
+                SqlCommand command = new SqlCommand("DELETE FROM Pedidos WHERE Suc = @suc AND Fecha = (SELECT CAST(GETDATE() AS DATE)) AND Id_Producto = @prod AND id <> " +
+                    " (SELECT TOP 1 id FROM Pedidos WHERE Suc = @suc AND Fecha = (SELECT CAST(GETDATE() AS DATE)) AND Id_Producto = @prod ORDER BY Id DESC) ", sql);
+                command.Parameters.AddWithValue("@suc", suc);
+                command.Parameters.AddWithValue("@prod", Id_prod);
                 command.CommandType = CommandType.Text;
                 command.Connection = sql;
                 sql.Open();
@@ -225,7 +243,9 @@ namespace Planilla_WebApi.Conexiones
         {
             string s = $"{DateTime.Today.ToString("MM/dd/yyy")} {DateTime.Now:HH:mm}";
 
-            SqlCommand command = new SqlCommand($"INSERT INTO logApi (fecha, texto) VALUES('{s}', '{e}')", sql);
+            SqlCommand command = new SqlCommand("INSERT INTO logApi (fecha, texto) VALUES(@fecha, @texto)", sql);
+            command.Parameters.AddWithValue("@fecha", s);
+            command.Parameters.AddWithValue("@texto", e ?? "");
             command.CommandType = CommandType.Text;
             command.Connection = sql;
             sql.Open();

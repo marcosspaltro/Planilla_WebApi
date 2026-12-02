@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using Planilla_WebApi.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using Planilla_WebApi.Conexiones;
@@ -84,7 +85,7 @@ namespace Planilla_WebApi.Controllers
             var refreshToken = new RefreshToken
             {
                 Token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64)),
-                Expires = DateTime.Now.AddDays(3),
+                Expires = DateTime.Now.AddDays(Configuracion.Reglas.Sesion.DiasRefreshToken),
                 Created = DateTime.Now
             };
 
@@ -120,7 +121,7 @@ namespace Planilla_WebApi.Controllers
 
             var token = new JwtSecurityToken(
                 claims: claims,
-                expires: DateTime.Now.AddDays(10),
+                expires: DateTime.Now.AddDays(Configuracion.Reglas.Sesion.DiasToken),
                 signingCredentials: creds);
 
             var jwt = new JwtSecurityTokenHandler().WriteToken(token);

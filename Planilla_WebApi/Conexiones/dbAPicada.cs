@@ -1,11 +1,13 @@
 ﻿using Planilla_WebApi.Modelos;
 using System.Data.SqlClient;
 
+using Planilla_WebApi.Services;
+
 namespace Planilla_WebApi.Conexiones
 {
     public class dbAPicada
     {
-        SqlConnection sql = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
+        SqlConnection sql = new SqlConnection(Configuracion.Conexion);
 
         public IList<APicada> A_PicadaSemana(DateTime fecha, int suc)
         {
@@ -92,7 +94,9 @@ namespace Planilla_WebApi.Conexiones
             try
             {
                 sql.Open();
-                SqlCommand cmd = new SqlCommand("SELECT Id, Nombre FROM Productos WHERE Ver=1 AND Id_Tipo=1 ORDER BY Id", sql);
+                // Tipo de producto configurable en appsettings.json: Reglas:Productos:APicadaTipo
+                SqlCommand cmd = new SqlCommand("SELECT Id, Nombre FROM Productos WHERE Ver=1 AND Id_Tipo=@tipo ORDER BY Id", sql);
+                cmd.Parameters.AddWithValue("@tipo", Configuracion.Reglas.Productos.APicadaTipo);
                 SqlDataReader reader = cmd.ExecuteReader();
                 while (reader.Read())
                 {

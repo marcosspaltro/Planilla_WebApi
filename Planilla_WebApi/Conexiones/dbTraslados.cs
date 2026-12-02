@@ -2,27 +2,33 @@
 using System.Data;
 using System.Data.SqlClient;
 
+using Planilla_WebApi.Services;
+
 namespace Planilla_WebApi.Conexiones
 {
     public class dbTraslados
     {
-        SqlConnection sql = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
+        SqlConnection sql = new SqlConnection(Configuracion.Conexion);
 
         public int Id;
 
         #region " Traslados "
         public IList<Traslados>? Traslados(int f_sucS, int f_sucE, DateTime fecha, int tipo)
         {
-            string cadena = $"SELECT P.Id, P.Nombre Descripcion, ISNULL((SELECT SUM(V.cantidad) FROM vw_Traslados V WHERE V.Fecha='{fecha:MM/dd/yy}'" +
-                $" AND v.Suc_Salida={f_sucS} AND v.Suc_Entrada={f_sucE}" +
+            string cadena = $"SELECT P.Id, P.Nombre Descripcion, ISNULL((SELECT SUM(V.cantidad) FROM vw_Traslados V WHERE V.Fecha=@fecha" +
+                $" AND v.Suc_Salida=@sucS AND v.Suc_Entrada=@sucE" +
                 $" AND V.Id_Productos=P.Id), 0)  as cantidad" +
-                $", ISNULL((SELECT SUM(V.Kilos) as kilos FROM vw_Traslados V WHERE V.Fecha='{fecha:MM/dd/yy}'" +
-                $" AND v.Suc_Salida={f_sucS} AND v.Suc_Entrada={f_sucE}" +
+                $", ISNULL((SELECT SUM(V.Kilos) as kilos FROM vw_Traslados V WHERE V.Fecha=@fecha" +
+                $" AND v.Suc_Salida=@sucS AND v.Suc_Entrada=@sucE" +
                 $" AND V.Id_Productos=P.Id), 0) Kilos " +
-                $"FROM Productos P WHERE P.Id_Tipo={tipo} AND P.Ver=1 ORDER BY P.Id";
+                $"FROM Productos P WHERE P.Id_Tipo=@tipo AND P.Ver=1 ORDER BY P.Id";
 
             sql.Open();
             SqlCommand cmd = new SqlCommand(cadena, sql);
+            cmd.Parameters.AddWithValue("@fecha", fecha.Date);
+            cmd.Parameters.AddWithValue("@sucS", f_sucS);
+            cmd.Parameters.AddWithValue("@sucE", f_sucE);
+            cmd.Parameters.AddWithValue("@tipo", tipo);
 
             cmd.CommandType = CommandType.Text;
 
@@ -60,9 +66,13 @@ namespace Planilla_WebApi.Conexiones
         {
             sql.Open();
             // primero borrar la traslado
-            string cadena = $"DELETE FROM Traslados WHERE Fecha='{traslado.Fecha:MM/dd/yy}' AND Suc_Salida={traslado.Suc_Salida} AND Suc_Entrada={traslado.Suc_Entrada} AND Id_Productos={traslado.Id_Productos}";
+            string cadena = "DELETE FROM Traslados WHERE Fecha=@fecha AND Suc_Salida=@sucS AND Suc_Entrada=@sucE AND Id_Productos=@prod";
             SqlCommand cmd = new SqlCommand(cadena, sql);
             cmd.CommandType = CommandType.Text;
+            cmd.Parameters.AddWithValue("@fecha", traslado.Fecha.Date);
+            cmd.Parameters.AddWithValue("@sucS", traslado.Suc_Salida);
+            cmd.Parameters.AddWithValue("@sucE", traslado.Suc_Entrada);
+            cmd.Parameters.AddWithValue("@prod", traslado.Id_Productos);
             try
             {
                 cmd.ExecuteNonQuery();

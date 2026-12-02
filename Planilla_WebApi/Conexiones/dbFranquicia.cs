@@ -2,12 +2,14 @@
 using System.Data;
 using System.Data.SqlClient;
 
+using Planilla_WebApi.Services;
+
 namespace Planilla_WebApi.Conexiones
 {
     internal class dbFranquicia
     {
-        SqlConnection sql = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
-        SqlConnection sql2 = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
+        SqlConnection sql = new SqlConnection(Configuracion.Conexion);
+        SqlConnection sql2 = new SqlConnection(Configuracion.Conexion);
         internal IList<Principal> Principal(DateTime fecha, int sucursal)
         {
             sql.Open();
@@ -35,8 +37,11 @@ namespace Planilla_WebApi.Conexiones
 
                     if (_Principal[^1].Funcion != "" && _Principal[^1].Funcion != null)
                     {
-                        SqlCommand cmdValor = new SqlCommand($"SELECT dbo.{_Principal[^1].Funcion} ({sucursal}, '{fecha:MM/dd/yyy}')", sql2);
+                        // El nombre de la función viene de la tabla Franquicia; sucursal y fecha van como parámetros
+                        SqlCommand cmdValor = new SqlCommand($"SELECT dbo.{_Principal[^1].Funcion} (@suc, @fecha)", sql2);
                         cmdValor.CommandType = CommandType.Text;
+                        cmdValor.Parameters.AddWithValue("@suc", sucursal);
+                        cmdValor.Parameters.AddWithValue("@fecha", fecha.Date);
                         _Principal[^1].Valor = Convert.ToSingle(cmdValor.ExecuteScalar());
                         if (_Principal[^1].Suma == false)
                         {
@@ -782,141 +787,106 @@ namespace Planilla_WebApi.Conexiones
             }
         }
 
-        internal float valor_Franquicia(DateTime fecha, int sucursal)
+        // Ejecuta una consulta que devuelve un solo número; 0 si no hay resultado
+        private float Escalar(string consulta, Action<SqlParameterCollection> parametros)
+        {
+            return Escalar(p => { parametros(p); return consulta; });
+        }
+
+        // Variante para consultas que dependen de los parámetros (listas IN configurables)
+        private float Escalar(Func<SqlParameterCollection, string> armar)
         {
             float valor = 0;
-            using (SqlCommand cmd = new SqlCommand($"SELECT TOP 1 isnull(importe, 0) FROM valor_franquicia WHERE Fecha<=('{fecha:MM/dd/yyy}') AND id_sucursal={sucursal} ORDER BY Fecha DESC", sql))
+            using (SqlCommand cmd = new SqlCommand())
             {
+                cmd.Connection = sql;
                 cmd.CommandType = CommandType.Text;
+                cmd.CommandText = armar(cmd.Parameters);
                 sql.Open();
-                var result = cmd.ExecuteScalar();
-                if (result != null && result != DBNull.Value)
+                try
                 {
-                    valor = Convert.ToSingle(result);
+                    var result = cmd.ExecuteScalar();
+                    if (result != null && result != DBNull.Value)
+                    {
+                        valor = Convert.ToSingle(result);
+                    }
                 }
-                sql.Close();
+                finally
+                {
+                    sql.Close();
+                }
             }
             return valor;
+        }
+
+        // Semana de lunes a domingo: @desde = lunes, @hasta = domingo (sin hora)
+        private static void Semana(SqlParameterCollection p, DateTime fecha, int sucursal)
+        {
+            p.AddWithValue("@desde", fecha.Date);
+            p.AddWithValue("@hasta", fecha.Date.AddDays(6));
+            p.AddWithValue("@suc", sucursal);
+        }
+
+        internal float valor_Franquicia(DateTime fecha, int sucursal)
+        {
+            return Escalar("SELECT TOP 1 isnull(importe, 0) FROM valor_franquicia WHERE Fecha<=@fecha AND id_sucursal=@suc ORDER BY Fecha DESC",
+                p => { p.AddWithValue("@fecha", fecha.Date); p.AddWithValue("@suc", sucursal); });
         }
 
         internal float valor_Impuestos(DateTime fecha, int sucursal)
         {
-            float valor = 0;
-            using (SqlCommand cmd = new SqlCommand($"SELECT SUM(isnull(importe, 0)) FROM valor_impuestos WHERE Fecha BETWEEN '{fecha:MM/dd/yyy}' AND '{fecha.AddDays(6):yyyy/MM/dd}' AND id_sucursal={sucursal}", sql))
-            {
-                cmd.CommandType = CommandType.Text;
-                sql.Open();
-                var result = cmd.ExecuteScalar();
-                if (result != null && result != DBNull.Value)
-                {
-                    valor = Convert.ToSingle(result);
-                }
-                sql.Close();
-            }
-            return valor;
+            return Escalar("SELECT SUM(isnull(importe, 0)) FROM valor_impuestos WHERE Fecha BETWEEN @desde AND @hasta AND id_sucursal=@suc",
+                p => Semana(p, fecha, sucursal));
         }
 
         internal float valor_Gastos(DateTime fecha, int sucursal)
         {
-            float valor = 0;
-            using (SqlCommand cmd = new SqlCommand($"SELECT SUM(isnull(importe, 0)) FROM valor_gasto WHERE Fecha BETWEEN '{fecha:MM/dd/yyy}' AND '{fecha.AddDays(6):yyyy/MM/dd}' AND id_sucursal={sucursal}", sql))
-            {
-                cmd.CommandType = CommandType.Text;
-                sql.Open();
-                var result = cmd.ExecuteScalar();
-                if (result != null && result != DBNull.Value)
-                {
-                    valor = Convert.ToSingle(result);
-                }
-                sql.Close();
-            }
-            return valor;
+            return Escalar("SELECT SUM(isnull(importe, 0)) FROM valor_gasto WHERE Fecha BETWEEN @desde AND @hasta AND id_sucursal=@suc",
+                p => Semana(p, fecha, sucursal));
         }
 
         internal float valor_GastosLocal(DateTime fecha, int sucursal)
         {
-            float valor = 0;
-            using (SqlCommand cmd = new SqlCommand($"SELECT SUM(isnull(importe, 0)) FROM Gastos_Sucursales WHERE Fecha BETWEEN '{fecha:MM/dd/yyy}' AND '{fecha.AddDays(6):MM/dd/yyy}' AND id_sucursales={sucursal}", sql))
-            {
-                cmd.CommandType = CommandType.Text;
-                sql.Open();
-                var result = cmd.ExecuteScalar();
-                if (result != null && result != DBNull.Value)
-                {
-                    valor = Convert.ToSingle(result);
-                }
-                sql.Close();
-            }
-            return valor;
+            return Escalar("SELECT SUM(isnull(importe, 0)) FROM Gastos_Sucursales WHERE Fecha BETWEEN @desde AND @hasta AND id_sucursales=@suc",
+                p => Semana(p, fecha, sucursal));
         }
-        
 
         internal float valor_CargasSociales(DateTime fecha, int sucursal)
         {
-            float valor = 0;
-            using (SqlCommand cmd = new SqlCommand($"SELECT SUM(isnull(importe, 0)) FROM valor_cargassociales WHERE Fecha BETWEEN '{fecha:MM/dd/yyy}' AND '{fecha.AddDays(6):yyyy/MM/dd}' AND id_sucursal={sucursal}", sql))
-            {
-                cmd.CommandType = CommandType.Text;
-                sql.Open();
-                var result = cmd.ExecuteScalar();
-                if (result != null && result != DBNull.Value)
-                {
-                    valor = Convert.ToSingle(result);
-                }
-                sql.Close();
-            }
-            return valor;
+            return Escalar("SELECT SUM(isnull(importe, 0)) FROM valor_cargassociales WHERE Fecha BETWEEN @desde AND @hasta AND id_sucursal=@suc",
+                p => Semana(p, fecha, sucursal));
         }
 
         internal float valor_Insumos(DateTime fecha, int sucursal)
         {
-            float valor = 0;
-            using (SqlCommand cmd = new SqlCommand($"SELECT SUM(ISNULL(S.Costo_Franquicia*Kilos, 0)) FROM vw_Ventas S WHERE S.Fecha BETWEEN '{fecha:MM/dd/yyy}' AND '{fecha.AddDays(6):yyyy/MM/dd}' AND id_sucursales={sucursal} AND S.Id_Tipo IN(8, 9, 10)", sql))
+            // Tipos de producto configurables en appsettings.json: Reglas:Franquicia:InsumosTiposProducto
+            return Escalar(p =>
             {
-                cmd.CommandType = CommandType.Text;
-                sql.Open();
-                var result = cmd.ExecuteScalar();
-                if (result != null && result != DBNull.Value)
-                {
-                    valor = Convert.ToSingle(result);
-                }
-                sql.Close();
-            }
-            return valor;
+                Semana(p, fecha, sucursal);
+                string tipos = SqlLista.In(p, "S.Id_Tipo", "tipo", Configuracion.Reglas.Franquicia.InsumosTiposProducto!);
+                return $"SELECT SUM(ISNULL(S.Costo_Franquicia*Kilos, 0)) FROM vw_Ventas S WHERE S.Fecha BETWEEN @desde AND @hasta AND id_sucursales=@suc AND {tipos}";
+            });
         }
 
         internal float valor_Sueldos(DateTime fecha, int sucursal)
         {
-            float valor = 0;
-            using (SqlCommand cmd = new SqlCommand($"SELECT SUM(ISNULL(Importe, 0)) FROM dbEmpleados.dbo.Retiros S WHERE Tipo<>6 AND S.Suc={sucursal} AND S.Fecha_Imputacion BETWEEN '{fecha:MM/dd/yyy}' AND DATEADD(HOUR, 21, DATEADD(D, 6, '{fecha:MM/dd/yyy}'))", sql))
+            // Tipos de retiro excluidos y hora de cierre configurables en appsettings.json:
+            // Reglas:Franquicia:SueldosTiposRetiroExcluidos y Reglas:Franquicia:SueldosHoraCierreSemana
+            var reglas = Configuracion.Reglas.Franquicia;
+            return Escalar(p =>
             {
-                cmd.CommandType = CommandType.Text;
-                sql.Open();
-                var result = cmd.ExecuteScalar();
-                if (result != null && result != DBNull.Value)
-                {
-                    valor = Convert.ToSingle(result);
-                }
-                sql.Close();
-            }
-            return valor;
+                p.AddWithValue("@suc", sucursal);
+                p.AddWithValue("@desde", fecha.Date);
+                p.AddWithValue("@horaCierre", reglas.SueldosHoraCierreSemana);
+                string excluidos = SqlLista.NotIn(p, "S.Tipo", "tipo", reglas.SueldosTiposRetiroExcluidos!);
+                return $"SELECT SUM(ISNULL(Importe, 0)) FROM dbEmpleados.dbo.Retiros S WHERE {excluidos} AND S.Suc=@suc AND S.Semana BETWEEN @desde AND DATEADD(HOUR, @horaCierre, DATEADD(D, 6, @desde))";
+            });
         }
 
         internal float reintegro_Sueldos(DateTime fecha, int sucursal)
         {
-            float valor = 0;
-            using (SqlCommand cmd = new SqlCommand($"SELECT SUM(isnull(importe, 0)) FROM reintegro_Sueldos WHERE Fecha BETWEEN '{fecha:MM/dd/yyy}' AND '{fecha.AddDays(6):yyyy/MM/dd}' AND id_sucursal={sucursal}", sql))
-            {
-                cmd.CommandType = CommandType.Text;
-                sql.Open();
-                var result = cmd.ExecuteScalar();
-                if (result != null && result != DBNull.Value)
-                {
-                    valor = Convert.ToSingle(result);
-                }
-                sql.Close();
-            }
-            return valor;
+            return Escalar("SELECT SUM(isnull(-importe, 0)) FROM valor_devolucionempleado WHERE Fecha BETWEEN @desde AND @hasta AND id_sucursal=@suc",
+                p => Semana(p, fecha, sucursal));
         }
     }
 }

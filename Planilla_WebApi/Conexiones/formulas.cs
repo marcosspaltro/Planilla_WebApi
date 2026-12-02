@@ -1,6 +1,8 @@
 ﻿using System.Data;
 using System.Data.SqlClient;
 
+using Planilla_WebApi.Services;
+
 namespace Planilla_WebApi.Conexiones
 {
     public class formulas
@@ -8,7 +10,7 @@ namespace Planilla_WebApi.Conexiones
 
         public int Max_ID(string tabla, string Campo_ID = "Id")
         {
-            SqlConnection sql = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
+            SqlConnection sql = new SqlConnection(Configuracion.Conexion);
             int d = 0;
 
             try
