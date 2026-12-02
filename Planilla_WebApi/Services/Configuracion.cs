@@ -63,6 +63,7 @@ namespace Planilla_WebApi.Services
             Productos.PreciosTiposExcluidos ??= new[] { 5, 7, 8, 9, 10, 13 };
             Productos.VentasProductosExcluidos ??= new[] { 347, 349, 350, 353, 401, 402 };
             Sucursales.SucursalesExtra ??= new[] { 6002 };
+            Sucursales.UsuariosVenTodas ??= new[] { "Nicolas" };
             Sebo.Productos ??= new[] { 401, 402 };
         }
     }
@@ -113,6 +114,12 @@ namespace Planilla_WebApi.Services
 
         /// <summary>Los usuarios de franquicia usan el número de sucursal más este valor (ej. 1010 = sucursal 10).</summary>
         public int DesplazamientoFranquicia { get; set; } = 1000;
+
+        /// <summary>
+        /// Usuarios que ven todas las sucursales aunque tengan nivel de sucursal o de franquicia
+        /// (por ejemplo los administradores que entran a la consulta de franquicia).
+        /// </summary>
+        public string[]? UsuariosVenTodas { get; set; }
     }
 
     public class ReglasPedidos

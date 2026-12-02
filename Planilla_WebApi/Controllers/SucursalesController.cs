@@ -17,8 +17,10 @@ namespace Planilla_WebApi.Controllers
         }
 
         // hhtpget para obtener las sucursales
+        // Un usuario de sucursal o de franquicia recibe solo la suya, salvo con ?todas=true
+        // (traslados: elige de qué sucursal le llega la mercadería).
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Sucursales>>> GetSucursales()
+        public async Task<ActionResult<IEnumerable<Sucursales>>> GetSucursales(bool todas = false)
         {
             // Sucursales que se listan siempre, configurables en appsettings.json: Reglas:Sucursales:SucursalesExtra
             int[] extra = Configuracion.Reglas.Sucursales.SucursalesExtra!;
@@ -27,6 +29,11 @@ namespace Planilla_WebApi.Controllers
                 .Where(o => o.Ver == true && o.Propio == true || extra.Contains(o.Id))
                 .OrderBy(o => o.Id)
                 .ToListAsync();
+            var propia = todas ? null : RestriccionSucursal.SucursalPermitida(HttpContext);
+            if (propia != null)
+            {
+                sucursales = sucursales.Where(s => RestriccionSucursal.MismaSucursal(s.Id, propia.Value)).ToList();
+            }
             // Retornar la lista de sucursales
             return sucursales;
         }

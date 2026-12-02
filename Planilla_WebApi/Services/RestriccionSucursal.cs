@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Data.SqlClient;
 using System.Reflection;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Planilla_WebApi.Conexiones;
@@ -45,6 +46,14 @@ namespace Planilla_WebApi.Services
         /// </summary>
         public static int? SucursalPermitida(HttpContext http)
         {
+            // Administradores con nivel de franquicia: ven todas (Reglas:Sucursales:UsuariosVenTodas)
+            var nombre = http.User?.FindFirstValue(ClaimTypes.Name);
+            if (!string.IsNullOrEmpty(nombre) &&
+                Configuracion.Reglas.Sucursales.UsuariosVenTodas!.Any(u => string.Equals(u, nombre, StringComparison.OrdinalIgnoreCase)))
+            {
+                return null;
+            }
+
             var datos = RestriccionFecha.DatosUsuario(http);
             if (datos == null)
             {
