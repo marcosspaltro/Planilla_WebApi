@@ -1,7 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Planilla_WebApi.Services;
 using Planilla_WebApi.Conexiones;
 using Planilla_WebApi.Modelos;
+using Planilla_WebApi.Services;
 
 namespace Planilla_WebApi.Controllers
 {
@@ -10,6 +12,12 @@ namespace Planilla_WebApi.Controllers
     public class RetirosController : ControllerBase
     {
         dbRetiros retiros = new dbRetiros();
+        private readonly string _conexion;
+
+        public RetirosController(IConfiguration configuration)
+        {
+            _conexion = configuration.GetConnectionString("DefaultConnection") ?? "";
+        }
 
         // GET Listado de tipo de retiros
         [HttpGet("Tipos_Retiro", Name = "Tipo_Retiros")]
@@ -27,8 +35,39 @@ namespace Planilla_WebApi.Controllers
 
         }
 
+        // GET Resumen por empleado de la semana (sueldo, retiro, saldos, franco, aguinaldo).
+        // Muestra sueldos: solo usuarios de oficina (no sucursal nivel 1 ni franquicia nivel 100).
+        // GET api/Retiros/Resumen?sucursal=1&semana=2026-11-30
+        [HttpGet("Resumen", Name = "Resumen_Retiros"), Authorize]
+        public ActionResult<IList<Resumen_Retiro>> GetResumen(int sucursal, DateTime semana)
+        {
+            int? nivel = RestriccionFecha.NivelUsuario(HttpContext);
+            if (nivel == null || nivel == RestriccionFecha.NivelSucursal || nivel == NivelFranquicia)
+            {
+                return Forbid();
+            }
+            if (sucursal <= 0)
+            {
+                return BadRequest("Falta la sucursal");
+            }
+
+            try
+            {
+                return Ok(new dbResumenRetiros(_conexion).Resumen(sucursal, semana));
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex.Message);
+                return BadRequest("No se pudo armar el resumen");
+            }
+        }
+
+        private const int NivelFranquicia = 100;
+
         // GET Listado de empleados con opcinal de nombre a buscar
-        [HttpGet("Empleados", Name = "Empleados")]
+        // Sin sucursal (?nombre=...) busca en todas: las sucursales la usan para cargar retiros
+        // de empleados de otra sucursal. Solo devuelve número, nombre, alta y sucursal.
+        [HttpGet("Empleados", Name = "Empleados"), SinRestriccionSucursal]
         public IList<Empleado> GetEmpleados(int sucursal, string? nombre)
         {
             dbRetiros datos = new dbRetiros();

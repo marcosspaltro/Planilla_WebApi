@@ -69,7 +69,7 @@ namespace Planilla_WebApi.Controllers
 
         // GET: api/sueldos
         [HttpGet("sueldos")]
-        public float GetSueldos(DateTime fecha, int sucursal = 1)
+        public float GetSueldos(DateTime fecha, int sucursal)
         {
             Conexiones.dbFranquicia datos = new Conexiones.dbFranquicia();
             // convertir la fecha al lunes de la semana
@@ -77,7 +77,9 @@ namespace Planilla_WebApi.Controllers
             return datos.valor_Sueldos(fecha, sucursal);
         }
         
-        // GET: api/reintegrosueldos
+        // GET: api/reintegro_sueldos (la web llama a reintegro_sueldos; se deja reintegrosueldos por compatibilidad)
+        // Toma el valor de dbDatos.dbo.valor_devolucionempleado
+        [HttpGet("reintegro_sueldos")]
         [HttpGet("reintegrosueldos")]
         public float GetReintegrosSueldos(DateTime fecha, int sucursal = 1)
         {
@@ -299,6 +301,10 @@ namespace Planilla_WebApi.Controllers
         public ActionResult Delete(int id)
         {
             Conexiones.dbFranquicia datos = new Conexiones.dbFranquicia();
+            if (!RestriccionSucursal.PuedeUsar(HttpContext, RestriccionSucursal.SucursalDeRegistro(RestriccionSucursal.SqlEntregaFranquicia, id)))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, RestriccionSucursal.Mensaje);
+            }
             // Las entregas de días anteriores no se pueden borrar
             if (!RestriccionFecha.PuedeModificarGuardado(HttpContext, datos.FechaEntrega(id)))
             {
@@ -316,6 +322,10 @@ namespace Planilla_WebApi.Controllers
         public ActionResult Put(int id, float importe)
         {
             Conexiones.dbFranquicia datos = new Conexiones.dbFranquicia();
+            if (!RestriccionSucursal.PuedeUsar(HttpContext, RestriccionSucursal.SucursalDeRegistro(RestriccionSucursal.SqlEntregaFranquicia, id)))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, RestriccionSucursal.Mensaje);
+            }
             // Las entregas de días anteriores no se pueden modificar
             if (!RestriccionFecha.PuedeModificarGuardado(HttpContext, datos.FechaEntrega(id)))
             {
