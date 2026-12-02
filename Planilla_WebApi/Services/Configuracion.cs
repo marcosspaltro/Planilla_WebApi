@@ -1,4 +1,4 @@
-namespace Planilla_WebApi.Services
+﻿namespace Planilla_WebApi.Services
 {
     /// <summary>
     /// Valores que antes estaban fijos en el código y ahora se leen de appsettings.json.
@@ -58,6 +58,7 @@ namespace Planilla_WebApi.Services
             Idempotencia ??= new();
             Servidor ??= new();
 
+            Empleados.NivelesVenResumenRetiros ??= new[] { 10, 100 };
             Franquicia.SueldosTiposRetiroExcluidos ??= new[] { 2, 5, 6, 10, 12 };
             Franquicia.InsumosTiposProducto ??= new[] { 8, 9, 10 };
             Productos.PreciosTiposExcluidos ??= new[] { 5, 7, 8, 9, 10, 13 };
@@ -90,6 +91,12 @@ namespace Planilla_WebApi.Services
 
         /// <summary>Al listar todos los empleados (sucursal 0) solo se muestran sucursales menores a este número.</summary>
         public int SucursalMaxima { get; set; } = 1000;
+
+        /// <summary>
+        /// Niveles de usuario que pueden ver el resumen por empleado de Retiros (tiene sueldos).
+        /// Los demás reciben 403 y la web oculta el resumen.
+        /// </summary>
+        public int[]? NivelesVenResumenRetiros { get; set; }
     }
 
     public class ReglasProductos
