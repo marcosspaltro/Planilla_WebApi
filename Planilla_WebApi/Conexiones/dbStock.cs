@@ -2,11 +2,13 @@
 using System.Data;
 using System.Data.SqlClient;
 
+using Planilla_WebApi.Services;
+
 namespace Planilla_WebApi.Conexiones
 {
     public class dbStock
     {
-        SqlConnection sql = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
+        SqlConnection sql = new SqlConnection(Configuracion.Conexion);
 
         public int Id;
 
@@ -22,12 +24,14 @@ namespace Planilla_WebApi.Conexiones
             if (anterior) { f = f.AddDays(-7); }
 
             sql.Open();
-            SqlCommand cmd = new SqlCommand($"SELECT ID, Nombre AS Descripcion" +
-                $", ISNULL((SELECT TOP 1 Kilos FROM Stock WHERE Id_Sucursales={f_suc} AND Fecha='{f:MM/dd/yyyy}' AND Id_Productos=Productos.Id), 0) " +
-                $"AS Kilos" +
-                $", {f_suc} AS ID_Sucursales, CONVERT(DATETIME, '{f:MM/dd/yyyy}') AS Fecha" +
+            SqlCommand cmd = new SqlCommand("SELECT ID, Nombre AS Descripcion" +
+                ", ISNULL((SELECT TOP 1 Kilos FROM Stock WHERE Id_Sucursales=@suc AND Fecha=@fecha AND Id_Productos=Productos.Id), 0) " +
+                "AS Kilos" +
+                ", @suc AS ID_Sucursales, CONVERT(DATETIME, @fecha) AS Fecha" +
                 $", Id_Tipo" +
                 $" FROM Productos WHERE Ver = 1 ORDER BY Id_Tipo, Id", sql);
+            cmd.Parameters.AddWithValue("@suc", f_suc);
+            cmd.Parameters.AddWithValue("@fecha", f.Date);
 
             cmd.CommandType = CommandType.Text;
 
@@ -73,13 +77,18 @@ namespace Planilla_WebApi.Conexiones
                 dbPrecios dbp = new dbPrecios();
                 prf = dbp.Precio_Franquicia(suc, Id_prod, semana.AddDays(6));
 
-                string cmdText = $"INSERT INTO Stock (Fecha, Id_Sucursales, Id_Productos, Descripcion, Costo, Costo_Franquicia, Kilos) " +
-                                        $" VALUES('{semana.AddDays(6):MM/dd/yy}', {suc}, {Id_prod}, (SELECT TOP 1 Nombre FROM Productos WHERE Id = {Id_prod}), " +
-                                        $" (SELECT TOP 1 Precio FROM Precios_Sucursales WHERE Id_Sucursales = {suc} AND Id_Productos = {Id_prod}" +
-                                        $" AND Fecha <= '{semana.AddDays(6):MM/dd/yy}' ORDER BY Fecha DESC)" +                                        
-                                        $", {prf.ToString().Replace(",", ".")}, {Math.Round(Kilos, 3).ToString().Replace(",", ".")})";
+                string cmdText = "INSERT INTO Stock (Fecha, Id_Sucursales, Id_Productos, Descripcion, Costo, Costo_Franquicia, Kilos) " +
+                                        " VALUES(@fecha, @suc, @prod, (SELECT TOP 1 Nombre FROM Productos WHERE Id = @prod), " +
+                                        " (SELECT TOP 1 Precio FROM Precios_Sucursales WHERE Id_Sucursales = @suc AND Id_Productos = @prod" +
+                                        " AND Fecha <= @fecha ORDER BY Fecha DESC)" +
+                                        ", @costoFr, @kilos)";
 
                 SqlCommand command = new SqlCommand(cmdText, sql);
+                command.Parameters.AddWithValue("@fecha", semana.AddDays(6).Date);
+                command.Parameters.AddWithValue("@suc", suc);
+                command.Parameters.AddWithValue("@prod", Id_prod);
+                command.Parameters.AddWithValue("@costoFr", (double)(decimal)prf);
+                command.Parameters.AddWithValue("@kilos", Math.Round(Kilos, 3));
                 command.CommandType = CommandType.Text;
                 command.Connection = sql;
                 sql.Open();
@@ -109,8 +118,11 @@ namespace Planilla_WebApi.Conexiones
             try
             {
 
-                SqlCommand command = new SqlCommand($"DELETE FROM Stock WHERE Id_Sucursales = {suc} AND Fecha = '{semana.AddDays(6):MM/dd/yy}' AND Id_Productos = {Id_prod} AND id <> " +
-                    $" (SELECT TOP 1 id FROM Stock WHERE Id_Sucursales = {suc} AND Fecha = ' {semana.AddDays(6):MM/dd/yy} ' AND Id_Productos = {Id_prod} ORDER BY Id DESC) ", sql);
+                SqlCommand command = new SqlCommand("DELETE FROM Stock WHERE Id_Sucursales = @suc AND Fecha = @fecha AND Id_Productos = @prod AND id <> " +
+                    " (SELECT TOP 1 id FROM Stock WHERE Id_Sucursales = @suc AND Fecha = @fecha AND Id_Productos = @prod ORDER BY Id DESC) ", sql);
+                command.Parameters.AddWithValue("@fecha", semana.AddDays(6).Date);
+                command.Parameters.AddWithValue("@suc", suc);
+                command.Parameters.AddWithValue("@prod", Id_prod);
                 command.CommandType = CommandType.Text;
                 command.Connection = sql;
                 sql.Open();
@@ -132,7 +144,9 @@ namespace Planilla_WebApi.Conexiones
         {
             string s = $"{DateTime.Today.ToString("MM/dd/yyy")} {DateTime.Now:HH:mm}";
 
-            SqlCommand command = new SqlCommand($"INSERT INTO logApi (fecha, texto) VALUES('{s}', '{e}')", sql);
+            SqlCommand command = new SqlCommand("INSERT INTO logApi (fecha, texto) VALUES(@fecha, @texto)", sql);
+            command.Parameters.AddWithValue("@fecha", s);
+            command.Parameters.AddWithValue("@texto", e ?? "");
             command.CommandType = CommandType.Text;
             command.Connection = sql;
             

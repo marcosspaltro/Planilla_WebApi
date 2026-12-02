@@ -1,20 +1,24 @@
 ﻿using Planilla_WebApi.Modelos;
 using System.Data.SqlClient;
 
+using Planilla_WebApi.Services;
+
 namespace Planilla_WebApi.Conexiones
 {
     internal class dbRetiros
     {
-        SqlConnection sql = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
+        SqlConnection sql = new SqlConnection(Configuracion.Conexion);
 
         internal IList<Retiro> Retiros_Semana(int sucursal, DateTime semana)
         {
             sql.Open();
             SqlCommand cmd = new SqlCommand("SELECT * FROM dbEmpleados.dbo.vw_Retiros WHERE Suc=@sucursal " +
-                "AND Semana BETWEEN @semana AND DATEADD(HOUR, 20, DATEADD(D, 6, @semana)) " +
+                "AND Semana BETWEEN @semana AND DATEADD(HOUR, @horaCierre, DATEADD(D, 6, @semana)) " +
                 "ORDER BY Semana, Empleado, Tipo", sql);
             cmd.Parameters.AddWithValue("@sucursal", sucursal);
             cmd.Parameters.AddWithValue("@semana", semana);
+            // Hora de cierre del domingo configurable en appsettings.json: Reglas:Empleados:RetirosHoraCierreSemana
+            cmd.Parameters.AddWithValue("@horaCierre", Configuracion.Reglas.Empleados.RetirosHoraCierreSemana);
 
             List<Retiro> lista = new List<Retiro>();
             try
@@ -104,15 +108,18 @@ namespace Planilla_WebApi.Conexiones
         {
             // Devolver la lista de empleados para la sucursal y si se especifica un nombre, filtrar por ese nombre o similar
             string t = "SELECT Id, Nombre, ISNULL(Alta, '1/1/1900') Alta, Suc FROM dbEmpleados.dbo.Empleados " +
-                "WHERE Suc IN(@sucursal, 100) AND (Nombre LIKE @nombre) AND Baja IS NULL ORDER BY Suc, Id";
+                "WHERE Suc IN(@sucursal, @sucComun) AND (Nombre LIKE @nombre) AND Baja IS NULL ORDER BY Suc, Id";
             if (sucursal == 0) {
                 t = "SELECT Id, Nombre, ISNULL(Alta, '1/1/1900') Alta, Suc FROM dbEmpleados.dbo.Empleados " +
-                "WHERE Suc<1000 AND (Nombre LIKE @nombre) AND Baja IS NULL ORDER BY Suc, Id";
+                "WHERE Suc<@sucMaxima AND (Nombre LIKE @nombre) AND Baja IS NULL ORDER BY Suc, Id";
                 }
             ;
             SqlCommand cmd = new SqlCommand(                t, sql);
             cmd.Parameters.AddWithValue("@sucursal", sucursal);
             cmd.Parameters.AddWithValue("@nombre", $"%{nombre}%");
+            // Configurables en appsettings.json: Reglas:Empleados:SucursalComun y SucursalMaxima
+            cmd.Parameters.AddWithValue("@sucComun", Configuracion.Reglas.Empleados.SucursalComun);
+            cmd.Parameters.AddWithValue("@sucMaxima", Configuracion.Reglas.Empleados.SucursalMaxima);
 
             List<Empleado> lista = new List<Empleado>();
 

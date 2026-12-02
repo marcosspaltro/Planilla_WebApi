@@ -20,8 +20,9 @@ namespace Planilla_WebApi.Services
     {
         public const string Encabezado = "Idempotency-Key";
         private static readonly string[] Metodos = { "POST", "PUT", "PATCH", "DELETE" };
-        private static readonly TimeSpan VencimientoEnProceso = TimeSpan.FromMinutes(2);
-        private static readonly TimeSpan Retencion = TimeSpan.FromDays(30);
+        // Configurables en appsettings.json: Reglas:Idempotencia
+        private static TimeSpan VencimientoEnProceso => TimeSpan.FromMinutes(Configuracion.Reglas.Idempotencia.MinutosEnProceso);
+        private static TimeSpan Retencion => TimeSpan.FromDays(Configuracion.Reglas.Idempotencia.DiasRetencion);
         private static DateTime _ultimaLimpieza = DateTime.MinValue;
 
         /// <summary>Queda en false si no se pudo crear la tabla: la API sigue funcionando como antes.</summary>
@@ -197,7 +198,7 @@ WHERE NOT EXISTS (SELECT 1 FROM dbo.IdempotenciaClaves WITH (UPDLOCK, HOLDLOCK) 
             await cmd.ExecuteNonQueryAsync();
         }
 
-        // Una vez por día se borran las claves de más de 30 días
+        // Una vez por día se borran las claves más viejas que Reglas:Idempotencia:DiasRetencion
         private async Task LimpiarViejasAsync(SqlConnection cn)
         {
             if (DateTime.Now - _ultimaLimpieza < TimeSpan.FromDays(1)) return;

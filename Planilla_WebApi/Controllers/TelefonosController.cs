@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using Planilla_WebApi.Services;
 using Microsoft.AspNetCore.Mvc;
 using Planilla_WebApi.Conexiones;
 using Planilla_WebApi.Modelos;
@@ -21,7 +22,7 @@ namespace Planilla_WebApi.Controllers
         {
             Conexiones.dbTel datos = new Conexiones.dbTel();
 
-            if (sucursal > 1000) { sucursal -= 1000; }
+            if (sucursal > Configuracion.Reglas.Sucursales.DesplazamientoFranquicia) { sucursal -= Configuracion.Reglas.Sucursales.DesplazamientoFranquicia; }
             return datos.Telefonos(sucursal);
         }
     }

@@ -3,12 +3,14 @@ using System.Data;
 using System.Data.SqlClient;
 using System.Reflection.Metadata;
 
+using Planilla_WebApi.Services;
+
 namespace Planilla_WebApi.Conexiones
 {
     public class dbAnalisis
     {
 
-        SqlConnection sql = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
+        SqlConnection sql = new SqlConnection(Configuracion.Conexion);
 
         public IEnumerable<Ventas>? VentaAnuales(int tipo, bool mostrarSuc)
         {
@@ -17,7 +19,7 @@ namespace Planilla_WebApi.Conexiones
             string cadena = $"SELECT YEAR(Fecha) AS Año{sSuc}, " +
                 $"FORMAT(SUM(Kilos), 'N0', 'es-ES') AS TotalKilos " +
                 $"FROM vw_VentaProductos " +
-                $"WHERE YEAR(Fecha) >= 2002 " +
+                $"WHERE YEAR(Fecha) >= @desde " +
                 $"GROUP BY YEAR(Fecha){sSuc} " +
                 $"ORDER BY Año{sSuc}";
             if (tipo > 0)
@@ -25,12 +27,15 @@ namespace Planilla_WebApi.Conexiones
                 cadena = $"SELECT YEAR(Fecha) AS Año{sSuc}, " +
                 $"FORMAT(SUM(Kilos), 'N0', 'es-ES') AS TotalKilos " +
                 $"FROM vw_VentaProductos " +
-                $"WHERE YEAR(Fecha) >= 2002 AND Tipo={tipo} " +
+                $"WHERE YEAR(Fecha) >= @desde AND Tipo=@tipo " +
                 $"GROUP BY YEAR(Fecha){sSuc} " +
                 $"ORDER BY Año{sSuc}";
             }
             sql.Open();
             SqlCommand cmd = new SqlCommand(cadena, sql);
+            // Primer año configurable en appsettings.json: Reglas:Analisis:VentasAnualesDesde
+            cmd.Parameters.AddWithValue("@desde", Configuracion.Reglas.Analisis.VentasAnualesDesde);
+            cmd.Parameters.AddWithValue("@tipo", tipo);
             cmd.CommandType = CommandType.Text;
             List<Ventas> _Ventas = new();
             try
@@ -93,7 +98,7 @@ namespace Planilla_WebApi.Conexiones
 
                 SqlParameter p3 = new SqlParameter();
                 p3.ParameterName = "Cant";
-                p3.Value = 9;
+                p3.Value = Configuracion.Reglas.Analisis.CantidadSemanas;
 
                 SqlParameter[] parameter = new SqlParameter[] { p1, p2, p3 };
 

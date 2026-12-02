@@ -11,11 +11,14 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Cadena de conexión y valores de negocio desde appsettings.json (ver Services/Configuracion.cs)
+Configuracion.Cargar(builder.Configuration);
+
 // Configuración de Kestrel con puertos fijos
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.ListenAnyIP(5056); // HTTP
-    options.ListenAnyIP(7056, listenOptions =>
+    options.ListenAnyIP(Configuracion.Reglas.Servidor.PuertoHttp); // HTTP
+    options.ListenAnyIP(Configuracion.Reglas.Servidor.PuertoHttps, listenOptions =>
     {
         listenOptions.UseHttps(); // HTTPS (requiere certificado)
     });
@@ -71,14 +74,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 // Agregar el DbContext
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlServer(Configuracion.Conexion));
 
 var app = builder.Build();
 
 // Control de envios repetidos (Idempotency-Key): crea la tabla si no existe
 try
 {
-    IdempotenciaMiddleware.CrearTabla(builder.Configuration.GetConnectionString("DefaultConnection") ?? "");
+    IdempotenciaMiddleware.CrearTabla(Configuracion.Conexion);
     IdempotenciaMiddleware.Habilitado = true;
 }
 catch (Exception e)

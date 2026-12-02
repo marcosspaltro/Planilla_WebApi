@@ -2,33 +2,41 @@
 using System.Data;
 using System.Data.SqlClient;
 
+using Planilla_WebApi.Services;
+
 namespace Planilla_WebApi.Conexiones
 {
     public class dbVentas
     {
-        SqlConnection sql = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
+        SqlConnection sql = new SqlConnection(Configuracion.Conexion);
 
         public int Id;
 
         #region " Ventas "
         public IList<Ventas>? Ventas(int f_suc, DateTime fecha, int tipo = 0)
         {
-            string cadena = $"SELECT P.Id, P.Nombre Descripcion" +
-                $", ISNULL((SELECT V.Kilos FROM vw_Ventas V WHERE V.Fecha='{fecha:MM/dd/yy}' AND v.Id_Sucursales={f_suc} AND V.Id_Productos=P.Id), 0) Kilos " +
-                $", ISNULL((SELECT V.Cantidad FROM vw_Ventas V WHERE V.Fecha='{fecha:MM/dd/yy}' AND v.Id_Sucursales={f_suc} AND V.Id_Productos=P.Id), 0) cantidad " +
-                $"FROM Productos P WHERE P.Id_Tipo={tipo} AND P.Ver=1 " +
-                $" AND P.Id NOT IN(347, 347, 349, 350, 353, 401, 402) ORDER BY P.Id";                
+            SqlCommand cmd = new SqlCommand("", sql);
+            cmd.Parameters.AddWithValue("@fecha", fecha.Date);
+            cmd.Parameters.AddWithValue("@suc", f_suc);
+            cmd.Parameters.AddWithValue("@tipo", tipo);
+            // Productos excluidos configurables en appsettings.json: Reglas:Productos:VentasProductosExcluidos
+            string excluidos = SqlLista.NotIn(cmd.Parameters, "P.Id", "prod", Configuracion.Reglas.Productos.VentasProductosExcluidos!);
+            string cadena = "SELECT P.Id, P.Nombre Descripcion" +
+                ", ISNULL((SELECT V.Kilos FROM vw_Ventas V WHERE V.Fecha=@fecha AND v.Id_Sucursales=@suc AND V.Id_Productos=P.Id), 0) Kilos " +
+                ", ISNULL((SELECT V.Cantidad FROM vw_Ventas V WHERE V.Fecha=@fecha AND v.Id_Sucursales=@suc AND V.Id_Productos=P.Id), 0) cantidad " +
+                "FROM Productos P WHERE P.Id_Tipo=@tipo AND P.Ver=1 " +
+                $" AND {excluidos} ORDER BY P.Id";
             if (tipo == 0)
             {
-                cadena = $"SELECT P.Id, P.Nombre Descripcion" +
-                $", ISNULL((SELECT V.Kilos FROM vw_Ventas V WHERE V.Fecha='{fecha:MM/dd/yy}' AND v.Id_Sucursales={f_suc} AND V.Id_Productos=P.Id), 0) Kilos " +
-                $", ISNULL((SELECT V.Cantidad FROM vw_Ventas V WHERE V.Fecha='{fecha:MM/dd/yy}' AND v.Id_Sucursales={f_suc} AND V.Id_Productos=P.Id), 0) cantidad " +
-                $"FROM Productos P WHERE P.Ver=1 " +
-                $" ORDER BY P.Id";
+                cadena = "SELECT P.Id, P.Nombre Descripcion" +
+                ", ISNULL((SELECT V.Kilos FROM vw_Ventas V WHERE V.Fecha=@fecha AND v.Id_Sucursales=@suc AND V.Id_Productos=P.Id), 0) Kilos " +
+                ", ISNULL((SELECT V.Cantidad FROM vw_Ventas V WHERE V.Fecha=@fecha AND v.Id_Sucursales=@suc AND V.Id_Productos=P.Id), 0) cantidad " +
+                "FROM Productos P WHERE P.Ver=1 " +
+                " ORDER BY P.Id";
             }
-                
+
             sql.Open();
-            SqlCommand cmd = new SqlCommand(cadena, sql);
+            cmd.CommandText = cadena;
 
             cmd.CommandType = CommandType.Text;
 
@@ -65,16 +73,16 @@ namespace Planilla_WebApi.Conexiones
         public IList<VentasTipo> VentasTipo(int f_suc, DateTime fecha, bool agrupado)
         {
             string cadena = $"SELECT P.Id, P.Nombre Descripcion, P.Id_Tipo Tipo" +
-                $", ISNULL((SELECT V.Kilos FROM vw_Ventas V WHERE V.Fecha='{fecha:MM/dd/yy}' AND v.Id_Sucursales={f_suc} AND V.Id_Productos=P.Id), 0) Kilos " +
-                $", ISNULL((SELECT V.Cantidad FROM vw_Ventas V WHERE V.Fecha='{fecha:MM/dd/yy}' AND v.Id_Sucursales={f_suc} AND V.Id_Productos=P.Id), 0) Items " +
+                $", ISNULL((SELECT V.Kilos FROM vw_Ventas V WHERE V.Fecha=@fecha AND v.Id_Sucursales=@suc AND V.Id_Productos=P.Id), 0) Kilos " +
+                $", ISNULL((SELECT V.Cantidad FROM vw_Ventas V WHERE V.Fecha=@fecha AND v.Id_Sucursales=@suc AND V.Id_Productos=P.Id), 0) Items " +
                 $"FROM Productos P WHERE P.Ver=1 " +
                 $" ORDER BY P.Id";
 
             if (agrupado)
             {
                 cadena = $"SELECT T.Id Tipo, T.Nombre Descripcion" +
-                $", ISNULL((SELECT SUM(V.Kilos) FROM vw_Ventas V WHERE V.Fecha='{fecha:MM/dd/yy}' AND v.Id_Sucursales={f_suc} AND V.Id_Tipo=T.Id), 0) Kilos " +
-                $", ISNULL((SELECT SUM(V.Cantidad) FROM vw_Ventas V WHERE V.Fecha='{fecha:MM/dd/yy}' AND v.Id_Sucursales={f_suc} AND V.Id_Tipo=T.Id), 0) Items " +
+                $", ISNULL((SELECT SUM(V.Kilos) FROM vw_Ventas V WHERE V.Fecha=@fecha AND v.Id_Sucursales=@suc AND V.Id_Tipo=T.Id), 0) Kilos " +
+                $", ISNULL((SELECT SUM(V.Cantidad) FROM vw_Ventas V WHERE V.Fecha=@fecha AND v.Id_Sucursales=@suc AND V.Id_Tipo=T.Id), 0) Items " +
                 $" FROM TipoProductos T " +
                 $" ORDER BY T.Id";
             }
@@ -82,6 +90,8 @@ namespace Planilla_WebApi.Conexiones
             sql.Open();
             SqlCommand cmd = new SqlCommand(cadena, sql);
             cmd.CommandType = CommandType.Text;
+            cmd.Parameters.AddWithValue("@fecha", fecha.Date);
+            cmd.Parameters.AddWithValue("@suc", f_suc);
             List<VentasTipo> _Ventas = new();
             try
             {
@@ -113,9 +123,12 @@ namespace Planilla_WebApi.Conexiones
         {
             sql.Open();
             // primero borrar la venta
-            string cadena = $"DELETE FROM Ventas WHERE Fecha='{venta.Fecha:MM/dd/yy}' AND Id_Sucursales={venta.Id_Sucursales} AND Id_Productos={venta.Id_Productos}";
+            string cadena = "DELETE FROM Ventas WHERE Fecha=@fecha AND Id_Sucursales=@suc AND Id_Productos=@prod";
             SqlCommand cmd = new SqlCommand(cadena, sql);
             cmd.CommandType = CommandType.Text;
+            cmd.Parameters.AddWithValue("@fecha", venta.Fecha.Date);
+            cmd.Parameters.AddWithValue("@suc", venta.Id_Sucursales);
+            cmd.Parameters.AddWithValue("@prod", venta.Id_Productos);
             try
             {
                 cmd.ExecuteNonQuery();                

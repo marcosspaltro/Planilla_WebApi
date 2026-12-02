@@ -34,14 +34,16 @@ namespace Planilla_WebApi.Services
     /// </summary>
     public static class RestriccionFecha
     {
-        public const int NivelSucursal = 1;
+        // Configurable en appsettings.json: Reglas:CargaSucursal:NivelSucursal
+        public static int NivelSucursal => Configuracion.Reglas.CargaSucursal.NivelSucursal;
 
         // Cabecera que manda la carga sin conexión con el momento en que se cargó el dato,
         // para que un envío diferido (cargado hoy, enviado mañana) no se rechace.
         public const string CabeceraFechaCarga = "X-Fecha-Carga";
 
         // Cuántos días hacia atrás se acepta un envío diferido de la carga sin conexión.
-        public const int DiasMaximosEnvioDiferido = 3;
+        // Configurable en appsettings.json: Reglas:CargaSucursal:DiasMaximosEnvioDiferido
+        public static int DiasMaximosEnvioDiferido => Configuracion.Reglas.CargaSucursal.DiasMaximosEnvioDiferido;
 
         public const string Mensaje = "Solo se pueden cargar o modificar datos del día de hoy.";
 
@@ -85,7 +87,7 @@ namespace Planilla_WebApi.Services
                 return null;
             }
 
-            cacheNiveles[usuario] = (u.Nivel, DateTime.Now.AddMinutes(10));
+            cacheNiveles[usuario] = (u.Nivel, DateTime.Now.AddMinutes(Configuracion.Reglas.CargaSucursal.MinutosCacheNivel));
             return u.Nivel;
         }
 

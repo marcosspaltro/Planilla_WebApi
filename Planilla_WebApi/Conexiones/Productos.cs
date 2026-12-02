@@ -1,6 +1,8 @@
 ﻿using System.Data;
 using System.Data.SqlClient;
 
+using Planilla_WebApi.Services;
+
 namespace Planilla_WebApi.Conexiones
 {
     public class Productos
@@ -13,7 +15,7 @@ namespace Planilla_WebApi.Conexiones
         {
             if (id == 0) id = Id;
 
-            SqlConnection sql = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
+            SqlConnection sql = new SqlConnection(Configuracion.Conexion);
             
             sql.Open();
 
@@ -22,9 +24,10 @@ namespace Planilla_WebApi.Conexiones
 
             try
             {
-                string Cadena = $"SELECT TOP 1 ISNULL(Nombre, '') FROM Productos WHERE Id={id}";
+                string Cadena = "SELECT TOP 1 ISNULL(Nombre, '') FROM Productos WHERE Id=@id";
 
                 SqlCommand cmd = new SqlCommand(Cadena, sql);
+                cmd.Parameters.AddWithValue("@id", id);
                 cmd.CommandType = CommandType.Text;
                                 
                 SqlDataAdapter daAdapt = new SqlDataAdapter(cmd);

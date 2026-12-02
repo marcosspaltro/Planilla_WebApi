@@ -1,4 +1,5 @@
 using Planilla_WebApi.Modelos;
+using Planilla_WebApi.Services;
 using System.Data.SqlClient;
 namespace Planilla_WebApi.Conexiones
 {
@@ -124,8 +125,8 @@ namespace Planilla_WebApi.Conexiones
                 tot.Transaction = tr;
                 tot.CommandText = @"
                     DECLARE @c DECIMAL(10,2), @po DECIMAL(10,2);
-                    SELECT @c  = ISNULL(SUM(CASE WHEN Id_Productos BETWEEN 300 AND 399 THEN 0 ELSE Kilos END), 0),
-                           @po = ISNULL(SUM(CASE WHEN Id_Productos BETWEEN 300 AND 399 THEN Kilos ELSE 0 END), 0)
+                    SELECT @c  = ISNULL(SUM(CASE WHEN Id_Productos BETWEEN @polloDesde AND @polloHasta THEN 0 ELSE Kilos END), 0),
+                           @po = ISNULL(SUM(CASE WHEN Id_Productos BETWEEN @polloDesde AND @polloHasta THEN Kilos ELSE 0 END), 0)
                     FROM Stock_Diario_Productos WHERE Fecha=@f AND Id_Sucursales=@s;
                     UPDATE Stock_Diario SET Carne=@c, Pollo=@po, Modificado=GETDATE()
                     WHERE Fecha=@f AND Id_Sucursales=@s;
@@ -133,6 +134,9 @@ namespace Planilla_WebApi.Conexiones
                         INSERT INTO Stock_Diario (Fecha, Id_Sucursales, Carne, Pollo) VALUES (@f, @s, @c, @po);";
                 tot.Parameters.AddWithValue("@f", carga.fecha.Date);
                 tot.Parameters.AddWithValue("@s", carga.sucursal);
+                // Rango de productos de pollo configurable en appsettings.json: Reglas:StockDiario
+                tot.Parameters.AddWithValue("@polloDesde", Configuracion.Reglas.StockDiario.PolloDesde);
+                tot.Parameters.AddWithValue("@polloHasta", Configuracion.Reglas.StockDiario.PolloHasta);
                 tot.ExecuteNonQuery();
 
                 tr.Commit();

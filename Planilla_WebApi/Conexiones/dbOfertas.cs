@@ -3,11 +3,13 @@ using Planilla_WebApi.Modelos;
 using System.Data;
 using System.Data.SqlClient;
 
+using Planilla_WebApi.Services;
+
 namespace Planilla_WebApi.Conexiones
 {
     public class dbOfertas
     {
-        SqlConnection sql = new SqlConnection("Data Source=192.168.1.11;Initial Catalog=dbDatos;User Id=Nikorasu;Password=Oficina02");
+        SqlConnection sql = new SqlConnection(Configuracion.Conexion);
 
         public int Id;
 
@@ -20,7 +22,7 @@ namespace Planilla_WebApi.Conexiones
         {                        
             sql.Open();
   
-            string nFecha = $"'{dia:MM/dd/yyy}'";
+            string nFecha = "@dia";
             if (dia == DateTime.MinValue)
             {
                 // No se proporcionó fecha
@@ -35,13 +37,15 @@ namespace Planilla_WebApi.Conexiones
                 $" END " +
                 $" AS Oferta" +
                 $", PO.Costo Precio " +
-                $", ISNULL((SELECT SUM(ISNULL(o.Kilos, 0)) FROM Ofertas o WHERE o.Fecha={nFecha} AND o.ID_Productos=PO.Id_Productos AND o.Descripcion LIKE '%' + PO.Descripcion AND o.ID_Sucursales={f_suc}), 0) Kilos " +
+                $", ISNULL((SELECT SUM(ISNULL(o.Kilos, 0)) FROM Ofertas o WHERE o.Fecha={nFecha} AND o.ID_Productos=PO.Id_Productos AND o.Descripcion LIKE '%' + PO.Descripcion AND o.ID_Sucursales=@suc), 0) Kilos " +
                 $" FROM Precios_Ofertas PO" +
                 $" ORDER BY PO.Id_Productos";
           
 
             SqlCommand cmd = new SqlCommand(cadena, sql);
             cmd.CommandType = CommandType.Text;
+            cmd.Parameters.AddWithValue("@dia", dia.Date);
+            cmd.Parameters.AddWithValue("@suc", f_suc);
 
             List<Ofertas> _Ofertas = new();
             try
@@ -87,17 +91,23 @@ namespace Planilla_WebApi.Conexiones
                 dbPrecios dbp = new dbPrecios();
                 prf = dbp.Precio_Franquicia(suc, Id_prod, fecha);
 
-                string cmdText = $"INSERT INTO Ofertas (Fecha, ID_Sucursales, ID_Productos, Descripcion, Costo_Original, Costo_Oferta, Kilos, Costo_Franquicia) " +
-                                        $"VALUES('{fecha:MM/dd/yyy}', {suc}, {Id_prod}, CONCAT((SELECT TOP 1 Nombre FROM Productos WHERE Id = {Id_prod}), ' :: {oferta}') , " +
-                                        $"(SELECT TOP 1 Precio FROM Precios_Sucursales WHERE Id_Sucursales = {suc} AND Id_Productos = {Id_prod} AND Fecha <= '{fecha:MM/dd/yyy}' ORDER BY Fecha DESC)" +
-                                        $", isnull((SELECT TOP 1 ISNULL(po.Costo, 0) FROM Precios_Ofertas po WHERE po.Id_Productos={Id_prod} AND po.Descripcion LIKE '%{oferta}'), 0)" +
-                                        $", {Math.Round(Kilos, 3).ToString().Replace(",", ".")}, {prf.ToString().Replace(",", ".")})";
+                string cmdText = "INSERT INTO Ofertas (Fecha, ID_Sucursales, ID_Productos, Descripcion, Costo_Original, Costo_Oferta, Kilos, Costo_Franquicia) " +
+                                        "VALUES(@fecha, @suc, @prod, CONCAT((SELECT TOP 1 Nombre FROM Productos WHERE Id = @prod), ' :: ', @oferta) , " +
+                                        "(SELECT TOP 1 Precio FROM Precios_Sucursales WHERE Id_Sucursales = @suc AND Id_Productos = @prod AND Fecha <= @fecha ORDER BY Fecha DESC)" +
+                                        ", isnull((SELECT TOP 1 ISNULL(po.Costo, 0) FROM Precios_Ofertas po WHERE po.Id_Productos=@prod AND po.Descripcion LIKE '%' + @oferta), 0)" +
+                                        ", @kilos, @costoFr)";
 
                 // Para agregar el precio de la oferta
                 //isnull((SELECT TOP 1 ISNULL(po.Costo, 0) FROM Precios_Ofertas po WHERE po.Id_Productos={Id_prod} AND po.Descripcion='{oferta}'), 0)                
 
                 SqlCommand command = new SqlCommand(cmdText, sql);
                 command.CommandType = CommandType.Text;
+                command.Parameters.AddWithValue("@fecha", fecha.Date);
+                command.Parameters.AddWithValue("@suc", suc);
+                command.Parameters.AddWithValue("@prod", Id_prod);
+                command.Parameters.AddWithValue("@oferta", oferta ?? "");
+                command.Parameters.AddWithValue("@kilos", Math.Round(Kilos, 3));
+                command.Parameters.AddWithValue("@costoFr", (double)(decimal)prf);
                 command.Connection = sql;
                 sql.Open();
 
@@ -122,8 +132,12 @@ namespace Planilla_WebApi.Conexiones
             try
             {
 
-                SqlCommand command = new SqlCommand($"DELETE FROM Ofertas WHERE Id_Sucursales = {suc} AND Descripcion like '%{oferta}%' AND Fecha = '{fecha:MM/dd/yyy}' AND Id_Productos = {Id_prod} AND id <> " +
-                    $" (SELECT TOP 1 id FROM Ofertas WHERE Id_Sucursales = {suc} AND Fecha = '{fecha:MM/dd/yyy}' AND Id_Productos = {Id_prod} ORDER BY Id DESC) ", sql);
+                SqlCommand command = new SqlCommand("DELETE FROM Ofertas WHERE Id_Sucursales = @suc AND Descripcion like '%' + @oferta + '%' AND Fecha = @fecha AND Id_Productos = @prod AND id <> " +
+                    " (SELECT TOP 1 id FROM Ofertas WHERE Id_Sucursales = @suc AND Fecha = @fecha AND Id_Productos = @prod ORDER BY Id DESC) ", sql);
+                command.Parameters.AddWithValue("@fecha", fecha.Date);
+                command.Parameters.AddWithValue("@suc", suc);
+                command.Parameters.AddWithValue("@prod", Id_prod);
+                command.Parameters.AddWithValue("@oferta", oferta ?? "");
                 command.CommandType = CommandType.Text;
                 command.Connection = sql;
                 sql.Open();
@@ -145,7 +159,9 @@ namespace Planilla_WebApi.Conexiones
         {
             string s = $"{DateTime.Today.ToString("MM/dd/yyy")} {DateTime.Now:HH:mm}";
 
-            SqlCommand command = new SqlCommand($"INSERT INTO logApi (fecha, texto) VALUES('{s}', '{e}')", sql);
+            SqlCommand command = new SqlCommand("INSERT INTO logApi (fecha, texto) VALUES(@fecha, @texto)", sql);
+            command.Parameters.AddWithValue("@fecha", s);
+            command.Parameters.AddWithValue("@texto", e ?? "");
             command.CommandType = CommandType.Text;
             command.Connection = sql;
             sql.Open();
