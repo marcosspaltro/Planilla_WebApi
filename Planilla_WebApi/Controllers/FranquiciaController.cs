@@ -69,7 +69,7 @@ namespace Planilla_WebApi.Controllers
 
         // GET: api/sueldos
         [HttpGet("sueldos")]
-        public float GetSueldos(DateTime fecha, int sucursal = 1)
+        public float GetSueldos(DateTime fecha, int sucursal)
         {
             Conexiones.dbFranquicia datos = new Conexiones.dbFranquicia();
             // convertir la fecha al lunes de la semana
