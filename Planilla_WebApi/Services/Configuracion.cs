@@ -104,6 +104,13 @@
         /// (aguinaldo 4 y 40, vacaciones 5). Todo lo demás cuenta como retiro.
         /// </summary>
         public int[]? ResumenTiposNoRetiro { get; set; }
+
+        /// <summary>
+        /// El sueldo de sp_Retiros es mensual y cobran por semana: en el resumen se muestra
+        /// mensual * ResumenSueldoDiasSemana / ResumenSueldoDiasMes (7/30).
+        /// </summary>
+        public double ResumenSueldoDiasSemana { get; set; } = 7;
+        public double ResumenSueldoDiasMes { get; set; } = 30;
     }
 
     public class ReglasProductos
