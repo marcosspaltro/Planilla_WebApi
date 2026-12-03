@@ -50,7 +50,8 @@ namespace Planilla_WebApi.Conexiones
                     Sueldo = Math.Round(Valor(r, "Sueldo") * reglas.ResumenSueldoDiasSemana / reglas.ResumenSueldoDiasMes),
                     Descuentos = Valor(r, "Descuentos"),
                     Saldo_Ant = Valor(r, "Saldo_Ant"),
-                    Franco = Valor(r, "Franco"),
+                    // Franco = valor del día = sueldo mensual / DiasMes (el procedimiento lo divide por 7)
+                    Franco = Math.Round(Valor(r, "Sueldo") / reglas.ResumenSueldoDiasMes),
                     Ret_Fr = Valor(r, "Ret_Fr"),
                     Aguinaldo = Valor(r, "Aguinaldo"),
                     Retiro_Ag = Valor(r, "Retiro_Ag")
