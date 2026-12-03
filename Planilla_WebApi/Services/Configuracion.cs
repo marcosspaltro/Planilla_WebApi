@@ -108,6 +108,7 @@
         /// <summary>
         /// El sueldo de sp_Retiros es mensual y cobran por semana: en el resumen se muestra
         /// mensual * ResumenSueldoDiasSemana / ResumenSueldoDiasMes (7/30).
+        /// El franco es el valor de un día: mensual / ResumenSueldoDiasMes.
         /// </summary>
         public double ResumenSueldoDiasSemana { get; set; } = 7;
         public double ResumenSueldoDiasMes { get; set; } = 30;
