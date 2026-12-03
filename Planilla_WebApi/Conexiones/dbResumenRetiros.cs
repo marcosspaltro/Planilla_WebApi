@@ -38,13 +38,16 @@ namespace Planilla_WebApi.Conexiones
                 }
             }
 
+            var reglas = Configuracion.Reglas.Empleados;
             foreach (DataRow r in dt.Rows)
             {
                 lista.Add(new Resumen_Retiro
                 {
                     Id = Convert.ToInt32(Valor(r, "Id")),
                     Nombre = r.Table.Columns.Contains("Nombre") ? r["Nombre"].ToString() ?? "" : "",
-                    Sueldo = Valor(r, "Sueldo"),
+                    // El procedimiento trae el sueldo mensual; cobran por semana:
+                    // semanal = mensual * DiasSemana / DiasMes (Reglas:Empleados:ResumenSueldoDiasSemana / ResumenSueldoDiasMes)
+                    Sueldo = Math.Round(Valor(r, "Sueldo") * reglas.ResumenSueldoDiasSemana / reglas.ResumenSueldoDiasMes),
                     Descuentos = Valor(r, "Descuentos"),
                     Saldo_Ant = Valor(r, "Saldo_Ant"),
                     Franco = Valor(r, "Franco"),
