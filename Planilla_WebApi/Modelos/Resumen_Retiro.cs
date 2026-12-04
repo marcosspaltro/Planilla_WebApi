@@ -6,10 +6,13 @@ namespace Planilla_WebApi.Modelos
         public int Id { get; set; }
         public string Nombre { get; set; } = string.Empty;
         public double Sueldo { get; set; }
+        // Solo retiros de sueldo
         public double Retiro { get; set; }
+        // Franco, feriado trabajado, bono, etc.: se muestran aparte, no entran en el saldo
+        public double Extras { get; set; }
         public double Descuentos { get; set; }
         public double Saldo_Ant { get; set; }
-        // Sueldo - Retiro - Descuentos + Saldo_Ant (igual que el programa de escritorio)
+        // Sueldo - Retiro (de sueldo) - Descuentos + Saldo_Ant
         public double Saldo { get; set; }
         public double Franco { get; set; }
         public double Ret_Fr { get; set; }

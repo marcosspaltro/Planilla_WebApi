@@ -58,12 +58,12 @@ namespace Planilla_WebApi.Conexiones
                 });
             }
 
-            // El "Retiro" no se toma del procedimiento: se suman todos los retiros de la semana
-            // en la sucursal (los mismos que lista Retiros_Semana) menos los tipos que no cuentan
-            // como retiro (aguinaldo y vacaciones, Reglas:Empleados:ResumenTiposNoRetiro).
-            // Así coincide con la grilla de retiros y aparecen también empleados que retiraron
-            // en la sucursal aunque el procedimiento no los traiga.
-            foreach (var (empleado, nombre, importe) in RetirosSemana(sucursal, semana))
+            // "Retiro" = solo los retiros de sueldo de la semana en la sucursal (Reglas:Empleados:ResumenTiposSueldo).
+            // Franco, feriado trabajado, bono, etc. son "Extras": se muestran aparte y no entran en el saldo.
+            // Aguinaldo y vacaciones (ResumenTiposNoRetiro) y descuentos (ResumenTiposDescuento, ya están
+            // en la columna Descuentos) no van en ninguno de los dos.
+            // Aparecen también empleados que retiraron en la sucursal aunque el procedimiento no los traiga.
+            foreach (var (empleado, nombre, retiro, extras) in RetirosSemana(sucursal, semana))
             {
                 var fila = lista.FirstOrDefault(x => x.Id == empleado);
                 if (fila == null)
@@ -71,34 +71,40 @@ namespace Planilla_WebApi.Conexiones
                     fila = new Resumen_Retiro { Id = empleado, Nombre = nombre };
                     lista.Add(fila);
                 }
-                fila.Retiro = importe;
+                fila.Retiro = retiro;
+                fila.Extras = extras;
             }
 
             foreach (var fila in lista)
             {
-                // Sueldo - Retiro - Descuentos + Saldo_Ant (igual que el programa de escritorio)
+                // Sueldo semanal - retiros de sueldo - Descuentos + Saldo_Ant (los extras no cuentan)
                 fila.Saldo = fila.Sueldo - fila.Retiro - fila.Descuentos + fila.Saldo_Ant;
             }
 
             return lista.OrderBy(x => x.Nombre).ToList();
         }
 
-        // Total por empleado de los retiros de la semana, sin los tipos que no cuentan como retiro
-        private List<(int Empleado, string Nombre, double Importe)> RetirosSemana(int sucursal, DateTime semana)
+        // Por empleado: total de retiros de sueldo y total de extras de la semana
+        private List<(int Empleado, string Nombre, double Retiro, double Extras)> RetirosSemana(int sucursal, DateTime semana)
         {
-            var lista = new List<(int, string, double)>();
+            var lista = new List<(int, string, double, double)>();
+            var reglas = Configuracion.Reglas.Empleados;
 
             using var sql = new SqlConnection(cadenaConexion);
             using var cmd = sql.CreateCommand();
+            string sueldo = SqlLista.In(cmd.Parameters, "Tipo", "sueldo", reglas.ResumenTiposSueldo!);
             string excluidos = SqlLista.NotIn(cmd.Parameters, "Tipo", "tipo",
-                Configuracion.Reglas.Empleados.ResumenTiposNoRetiro!);
+                reglas.ResumenTiposNoRetiro!.Concat(reglas.ResumenTiposDescuento!));
             cmd.CommandText =
-                "SELECT Empleado, MAX(Nombre) Nombre, SUM(Importe) Importe FROM dbEmpleados.dbo.vw_Retiros " +
+                "SELECT Empleado, MAX(Nombre) Nombre, " +
+                $"SUM(CASE WHEN {sueldo} THEN Importe ELSE 0 END) Retiro, " +
+                $"SUM(CASE WHEN {sueldo} THEN 0 ELSE Importe END) Extras " +
+                "FROM dbEmpleados.dbo.vw_Retiros " +
                 "WHERE Suc=@sucursal AND Semana BETWEEN @semana AND DATEADD(HOUR, @horaCierre, DATEADD(D, 6, @semana)) " +
                 $"AND {excluidos} GROUP BY Empleado";
             cmd.Parameters.Add("@sucursal", SqlDbType.Int).Value = sucursal;
             cmd.Parameters.Add("@semana", SqlDbType.DateTime).Value = semana.Date;
-            cmd.Parameters.Add("@horaCierre", SqlDbType.Int).Value = Configuracion.Reglas.Empleados.RetirosHoraCierreSemana;
+            cmd.Parameters.Add("@horaCierre", SqlDbType.Int).Value = reglas.RetirosHoraCierreSemana;
 
             sql.Open();
             using var reader = cmd.ExecuteReader();
@@ -106,7 +112,8 @@ namespace Planilla_WebApi.Conexiones
             {
                 lista.Add((Convert.ToInt32(reader["Empleado"]),
                            reader["Nombre"]?.ToString() ?? "",
-                           reader["Importe"] == DBNull.Value ? 0 : Convert.ToDouble(reader["Importe"])));
+                           reader["Retiro"] == DBNull.Value ? 0 : Convert.ToDouble(reader["Retiro"]),
+                           reader["Extras"] == DBNull.Value ? 0 : Convert.ToDouble(reader["Extras"])));
             }
             return lista;
         }

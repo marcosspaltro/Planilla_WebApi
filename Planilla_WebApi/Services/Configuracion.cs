@@ -59,6 +59,8 @@
             Servidor ??= new();
 
             Empleados.ResumenTiposNoRetiro ??= new[] { 4, 5, 40 };
+            Empleados.ResumenTiposSueldo ??= new[] { 1 };
+            Empleados.ResumenTiposDescuento ??= new[] { 6 };
             Empleados.NivelesEligenSucursalResumen ??= new[] { 10, 100 };
             Franquicia.SueldosTiposRetiroExcluidos ??= new[] { 2, 5, 6, 10, 12 };
             Franquicia.InsumosTiposProducto ??= new[] { 8, 9, 10 };
@@ -100,10 +102,20 @@
         public int[]? NivelesEligenSucursalResumen { get; set; }
 
         /// <summary>
-        /// Tipos de retiro que NO se suman como "Retiro" en el resumen por empleado
-        /// (aguinaldo 4 y 40, vacaciones 5). Todo lo demás cuenta como retiro.
+        /// Tipos de retiro que no entran en el resumen por empleado (aguinaldo 4 y 40, vacaciones 5).
         /// </summary>
         public int[]? ResumenTiposNoRetiro { get; set; }
+
+        /// <summary>
+        /// Tipos de retiro de sueldo (1): son el "Retiro" que se resta del sueldo para el saldo.
+        /// Los demás (franco, feriado trabajado, bono, etc.) son extras y no entran en el saldo.
+        /// </summary>
+        public int[]? ResumenTiposSueldo { get; set; }
+
+        /// <summary>
+        /// Tipos que ya van en la columna Descuentos (6, el que carga el programa Retiros); no se cuentan como extras.
+        /// </summary>
+        public int[]? ResumenTiposDescuento { get; set; }
 
         /// <summary>
         /// El sueldo de sp_Retiros es mensual y cobran por semana: en el resumen se muestra
